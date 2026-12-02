@@ -1,87 +1,20 @@
-# Architecture & Control Flow
+# Architecture
 
-`agent-cli` follows a **Plan -> Execute / Recover -> Synthesize -> Report** architecture with strict separation between LLM reasoning (`agent_cli/llm.py`), orchestration (`agent_cli/agent.py`), and deterministic tool execution (`agent_cli/tools/`).
+![Architecture Diagram](./architecture.svg)
 
-![Architecture Diagram](architecture.svg)
+## How a Run Works
 
-## ASCII Control Flow Diagram
+1. **CLI & Config (`agent_cli/cli.py`, `agent_cli/config.py`)**
+   Parses the goal and flags (`--provider`, `--model`, `--simulate-failure`, `--failure-mode`, `--max-retries`), loads `.env`, and checks that a model API key is available.
 
-```text
-  +-------------------------------------------------------------------+
-  | CLI Entrypoint (agent_cli/cli.py)                                 |
-  |  - Parses goal, --simulate-failure, --failure-mode, --model       |
-  |  - Loads .env & validates credentials (agent_cli/config.py)       |
-  +---------------------------------+---------------------------------+
-                                    |
-                                    v
-  +-------------------------------------------------------------------+
-  | ResearchAgent (agent_cli/agent.py)                                |
-  |                                                                   |
-  |  1. PLAN PHASE (LLM reasoning via complete_json)                  |
-  |     Goal + ToolRegistry specs ---> ExecutionPlan (2-5 steps)      |
-  |     Prints full step-by-step plan BEFORE any tool is called       |
-  |                                                                   |
-  |  2. EXECUTE & RECOVER LOOP (per PlanStep)                         |
-  |     +---> FailureSimulator.intercept_before_call()                |
-  |     |        |-- SimulatedTimeoutError (retryable) --+            |
-  |     |        v                                       |            |
-  |     |     Tool.execute(args, ToolContext)            |            |
-  |     |       |- web_search (Tavily -> Serper -> HN fallback)       |
-  |     |       |- report_metrics (dedup, stats, JSON artifact)       |
-  |     |        |                                       |            |
-  |     |        |-- Transient error? --> Exponential backoff retry <-+
-  |     |        |-- Retries exhausted / non-retryable?               |
-  |     |               v                                             |
-  |     |            LLM Recovery Replanner (replan_step)             |
-  |     |               |-- retry_modified -> run adapted tool args   |
-  |     |               |-- skip_and_continue -> log & proceed        |
-  |     |               +-- abort_with_report -> break to synthesis   |
-  |                                                                   |
-  |  3. SYNTHESIS & REPORT PHASE                                      |
-  |     - Ensures report_metrics runs & writes <run_id>_metrics.json  |
-  |     - LLM synthesizes Findings strictly from observed results     |
-  |     - Renders structured Markdown report & writes _report.md      |
-  +-------------------------------------------------------------------+
-```
+2. **Planning (`agent_cli/agent.py`)**
+   `ResearchAgent` sends the goal and available tool schemas to `LLMClient.complete_json()` and gets back an `ExecutionPlan` (2 to 5 steps). The full plan is printed to the terminal before any tool runs.
 
-## Mermaid Diagram
+3. **Execution & Recovery (`agent_cli/agent.py`, `agent_cli/tools/`)**
+   Each `PlanStep` runs sequentially through `ToolRegistry`:
+   - `web_search` queries Tavily or Serper, falling back to the public Hacker News Algolia API if no search key is set.
+   - `report_metrics` deduplicates URLs, calculates domain/recency stats, and writes `<run_id>_metrics.json`.
+   - When `--simulate-failure` is enabled, `FailureSimulator` injects a timeout, malformed JSON, or missing key error. Transient errors retry with exponential backoff; persistent or schema errors ask the model to pick `retry_modified`, `skip_and_continue`, or `abort_with_report`.
 
-```mermaid
-flowchart TD
-    CLI["CLI (cli.py) + Config (config.py)"] --> Plan["1. LLM Planner (create_plan)"]
-    Plan --> PrintPlan["Print Step-by-Step Plan to stdout"]
-    PrintPlan --> NextStep{"Next PlanStep?"}
-
-    NextStep -- Yes --> SimCheck{"FailureSimulator<br/>intercept?"}
-    SimCheck -- "Timeout injected" --> RetryCheck
-    SimCheck -- "Pass through" --> ExecTool["Execute Tool<br/>(web_search / report_metrics)"]
-
-    ExecTool --> ToolOK{"Success?"}
-    ToolOK -- Yes --> RecordOK["Record step (succeeded / recovered)"] --> NextStep
-    ToolOK -- No --> RetryCheck{"Retryable &<br/>attempts left?"}
-
-    RetryCheck -- Yes --> Backoff["Exponential Backoff Sleep"] --> SimCheck
-    RetryCheck -- No --> Replan["LLM Replanner (replan_step)"]
-
-    Replan --> AdaptAction{"Recovery Action"}
-    AdaptAction -- "retry_modified" --> ExecAdapted["Execute Adapted Tool Call"] --> RecordAdapt["Record step (adapted / failed)"] --> NextStep
-    AdaptAction -- "skip_and_continue" --> RecordSkip["Record step (skipped)"] --> NextStep
-    AdaptAction -- "abort_with_report" --> RecordAbort["Record step (failed)"] --> EnsureMetrics
-
-    NextStep -- No --> EnsureMetrics["Ensure report_metrics Executed"]
-    EnsureMetrics --> Synth["LLM Synthesis (strictly grounded)"]
-    Synth --> Output["Print & Save Markdown Report + JSON Metrics"]
-```
-
-## Module Responsibilities
-
-| Module | Responsibility |
-| --- | --- |
-| `agent_cli/cli.py` | Argument parsing, logging setup, dependency wiring, clean exit codes |
-| `agent_cli/config.py` | `.env` loading, LLM provider auto-detection (`openai` / `gemini` / `anthropic`), validation |
-| `agent_cli/models.py` | Immutable config and typed trace/result dataclasses (`PlanStep`, `ToolResult`, etc.) |
-| `agent_cli/llm.py` | `OpenAICompatibleClient`, `GeminiClient`, `AnthropicClient`, transient retries, 1-shot JSON repair |
-| `agent_cli/agent.py` | Plan-before-execute lifecycle, retry/backoff loop, LLM replanning, report rendering |
-| `agent_cli/tools/base.py` | `Tool` ABC, `ToolRegistry`, `ToolContext`, `FailureSimulator` |
-| `agent_cli/tools/web_search.py` | Tavily/Serper search, missing-key warning + HN Algolia fallback, schema validation |
-| `agent_cli/tools/report_metrics.py` | URL deduplication, recency window count, domain breakdown, JSON persistence |
+4. **Report Generation (`agent_cli/agent.py`)**
+   Once steps finish (or abort), the agent runs `report_metrics` if it hasn't run yet, asks the LLM to summarize only the collected snippets, and writes the final Markdown report to `outputs/`.
