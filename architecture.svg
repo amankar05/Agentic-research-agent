@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" width="920" height="560" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="560" fill="#f8fafc" rx="12"/>
+  <text x="460" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">agent-cli: Plan-Execute-Recover-Synthesize Architecture</text>
+
+  <!-- CLI + Config -->
+  <rect x="290" y="54" width="340" height="56" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="460" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#0c4a6e">CLI &amp; Config (cli.py, config.py)</text>
+  <text x="460" y="96" text-anchor="middle" font-size="11" fill="#0369a1">goal, --simulate-failure, .env, OpenAI / Gemini / Anthropic</text>
+
+  <line x1="460" y1="110" x2="460" y2="138" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 1. Plan Phase -->
+  <rect x="240" y="140" width="440" height="60" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="460" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">1. LLM Planner (agent.py + llm.py)</text>
+  <text x="460" y="182" text-anchor="middle" font-size="11" fill="#5b21b6">Decomposes goal into PlanSteps (with 1-shot JSON repair)</text>
+  <text x="460" y="195" text-anchor="middle" font-size="10.5" fill="#6d28d9">Prints full [PLAN] to stdout BEFORE executing any tool</text>
+
+  <line x1="460" y1="200" x2="460" y2="230" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 2. Execute Loop Box -->
+  <rect x="44" y="232" width="832" height="198" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="62" y="254" font-size="12" font-weight="700" fill="#334155">2. Step Execution &amp; Failure Recovery Loop</text>
+
+  <!-- FailureSimulator -->
+  <rect x="70" y="274" width="210" height="64" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="175" y="298" text-anchor="middle" font-size="12.5" font-weight="700" fill="#78350f">FailureSimulator</text>
+  <text x="175" y="315" text-anchor="middle" font-size="10.5" fill="#92400e">Optional timeout / corrupt JSON</text>
+  <text x="175" y="329" text-anchor="middle" font-size="10.5" fill="#92400e">when --simulate-failure is set</text>
+
+  <line x1="280" y1="306" x2="328" y2="306" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Tools -->
+  <rect x="330" y="268" width="260" height="78" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="460" y="290" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">ToolRegistry Execution</text>
+  <text x="460" y="308" text-anchor="middle" font-size="11" fill="#166534">1) web_search: Tavily / Serper / HN fallback</text>
+  <text x="460" y="324" text-anchor="middle" font-size="11" fill="#166534">2) report_metrics: dedup + stats + JSON</text>
+  <text x="460" y="338" text-anchor="middle" font-size="10" fill="#15803d">Strict schema validation on all responses</text>
+
+  <!-- Retry loop -->
+  <rect x="640" y="274" width="210" height="64" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="745" y="298" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7f1d1d">Retry &amp; Replanner</text>
+  <text x="745" y="315" text-anchor="middle" font-size="10.5" fill="#991b1b">Transient: exponential backoff</text>
+  <text x="745" y="329" text-anchor="middle" font-size="10.5" fill="#991b1b">Persistent: LLM retry_modified / skip</text>
+
+  <line x1="590" y1="296" x2="638" y2="296" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="614" y="289" text-anchor="middle" font-size="10" fill="#b45309">error</text>
+
+  <path d="M 745 338 L 745 384 L 460 384 L 460 348" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="605" y="400" text-anchor="middle" font-size="10.5" fill="#b45309">retry attempt or LLM-adapted tool call</text>
+
+  <line x1="460" y1="430" x2="460" y2="458" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 3. Synthesis & Output -->
+  <rect x="140" y="460" width="640" height="72" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+  <text x="460" y="484" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">3. Grounded Synthesis &amp; Structured Report Output</text>
+  <text x="460" y="502" text-anchor="middle" font-size="11" fill="#334155">Ensures report_metrics ran -&gt; LLM synthesizes Findings strictly from observed tool results</text>
+  <text x="460" y="519" text-anchor="middle" font-size="11" fill="#475569">Prints Markdown report to stdout and writes outputs/run_*_report.md + outputs/run_*_metrics.json</text>
+</svg>

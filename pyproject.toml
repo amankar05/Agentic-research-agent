@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-cli"
+version = "0.1.0"
+description = "Modular Plan-Execute-Recover CLI agent for goal-driven research and reporting"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31.0",
+]
+
+[project.scripts]
+agent-cli = "agent_cli.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_cli*"]
+
